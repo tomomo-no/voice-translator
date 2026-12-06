@@ -880,8 +880,14 @@ $('btnCompare').onclick = async () => {
 // ---------- 読み上げ（Chrome内蔵の音声合成） ----------
 let ttsActive = 0, ttsUntil = 0;
 function ttsBusy(){ return ttsActive > 0 || speechSynthesis.speaking || performance.now() < ttsUntil; }
+let voiceSig = '';
 function fillVoices(){
   const vs = speechSynthesis.getVoices();
+  // iPhoneは声の一覧変更の通知が何度も来るので、中身が変わった時だけ作り直す（選択中に一覧が閉じて選べなくなるのを防ぐ）
+  const sig = vs.map(v => v.name + '|' + v.lang).join(',');
+  if (sig === voiceSig) return;
+  if (document.activeElement && /^tts(Ja|En)$/.test(document.activeElement.id)) { setTimeout(fillVoices, 1500); return; }
+  voiceSig = sig;
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('vt-voices') || '{}'); } catch(e) {}
   for (const [id, lang] of [['ttsJa','ja'], ['ttsEn','en']]) {
     // Apple端末の「おもしろ声」（Albertなど）はこもったり変な声なので一覧の下へ
@@ -892,11 +898,12 @@ function fillVoices(){
     $(id).innerHTML = list.length
       ? list.map(v => `<option value="${esc(v.name)}">${esc(v.name)}${v.localService ? '' : '（要ネット）'}${nov(v) ? '（効果音的な声）' : ''}</option>`).join('')
       : '<option value="">（この言語の声がありません）</option>';
-    if (saved[id] && list.some(v => v.name === saved[id])) $(id).value = saved[id];
+    const cur = $(id).dataset.cur || saved[id];
+    if (cur && list.some(v => v.name === cur)) $(id).value = cur;
   }
 }
 function saveVoices(){ try { localStorage.setItem('vt-voices', JSON.stringify({ ttsJa: $('ttsJa').value, ttsEn: $('ttsEn').value })); } catch(e) {} }
-['ttsJa','ttsEn'].forEach(id => $(id).addEventListener('change', saveVoices));
+['ttsJa','ttsEn'].forEach(id => $(id).addEventListener('change', () => { $(id).dataset.cur = $(id).value; saveVoices(); }));
 fillVoices();
 speechSynthesis.onvoiceschanged = fillVoices;
 function updateRate(){ $('ttsRateVal').textContent = '×' + (+$('ttsRate').value).toFixed(1); }
