@@ -897,7 +897,7 @@ function fillVoices(){
       .sort((a, b) => (nov(a) - nov(b)) || (b.localService - a.localService) || a.name.localeCompare(b.name));
     $(id).innerHTML = list.length
       ? list.map(v => `<option value="${esc(v.name)}">${esc(v.name)}${v.localService ? '' : '（要ネット）'}${nov(v) ? '（効果音的な声）' : ''}</option>`).join('')
-      : '<option value="">（この言語の声がありません）</option>';
+      : `<option value="">（この言語の声がありません：${lang === 'en' ? 'PCならWindowsの設定で英語の音声を追加' : '端末の設定で日本語の音声を追加'}）</option>`;
     const cur = $(id).dataset.cur || saved[id];
     if (cur && list.some(v => v.name === cur)) $(id).value = cur;
   }
@@ -905,7 +905,10 @@ function fillVoices(){
 function saveVoices(){ try { localStorage.setItem('vt-voices', JSON.stringify({ ttsJa: $('ttsJa').value, ttsEn: $('ttsEn').value })); } catch(e) {} }
 ['ttsJa','ttsEn'].forEach(id => $(id).addEventListener('change', () => { $(id).dataset.cur = $(id).value; saveVoices(); }));
 fillVoices();
-speechSynthesis.onvoiceschanged = fillVoices;
+speechSynthesis.addEventListener('voiceschanged', fillVoices);
+// Chromeは声の一覧が遅れて届くことがあるので、最初の15秒は定期的に確認する
+{ let n = 0; const t = setInterval(() => { fillVoices(); if (++n >= 30) clearInterval(t); }, 500); }
+window.addEventListener('focus', fillVoices);
 function updateRate(){ $('ttsRateVal').textContent = '×' + (+$('ttsRate').value).toFixed(1); }
 $('ttsRate').addEventListener('input', updateRate); updateRate();
 
